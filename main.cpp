@@ -1,7 +1,9 @@
 #include <iostream>
 #include <vector>
+#include <deque>
 #include <limits>
 #include <map>
+#include <iterator>
 
 struct Order {
     int id;
@@ -12,15 +14,47 @@ struct Order {
 
 class OrderBook {
     private:
-        std::map<int, std::vector<Order>> bids;
-        std::map<int, std::vector<Order>> asks;
+        std::map<int, std::deque<Order>> bids;
+        std::map<int, std::deque<Order>> asks;
 
     public:
-        void addOrder(const Order& order) {
+        void addOrder(Order order) {
             if (order.isBuy) {
-                bids[order.price].push_back(order);
-            } else {
-                asks[order.price].push_back(order);
+                while (order.quantity > 0 && !asks.empty() && getBestAsk() <= order.price) {
+                    Order& bestAsk = asks.begin()->second.front();
+                    int tradeQ = std::min(order.quantity, bestAsk.quantity);
+                    std::cout << "Trade: " << tradeQ << " shares at " << bestAsk.price << "\n";
+                    bestAsk.quantity -= tradeQ;
+                    order.quantity -= tradeQ;
+                    if (bestAsk.quantity == 0) {
+                        asks.begin()->second.pop_front();
+                        if (asks.begin()->second.empty()) {
+                            asks.erase(asks.begin());
+                        }
+                    }
+                }
+                if (order.quantity > 0) {
+                    bids[order.price].push_back(order);
+                }
+            } 
+            
+            else {
+                while (order.quantity > 0 && !bids.empty() && getBestBid() >= order.price) {
+                    Order& bestBid = bids.rbegin()->second.front();
+                    int tradeQ = std::min(order.quantity, bestBid.quantity);
+                    std::cout << "Trade: " << tradeQ << " shares at " << bestBid.price << "\n";
+                    bestBid.quantity -= tradeQ;
+                    order.quantity -= tradeQ;
+                    if (bestBid.quantity == 0) {
+                        bids.rbegin()->second.pop_front();
+                        if (bids.rbegin()->second.empty()) {
+                            bids.erase(std::prev(bids.end()));
+                        }
+                    }
+                }
+                if (order.quantity > 0) {
+                    asks[order.price].push_back(order);
+                }
             }
         }
 
@@ -50,6 +84,10 @@ int main() {
     Order order2 = {2, false, 10125, 150};
     Order order3 = {3, true, 9975, 300};
     Order order4 = {4, true, 10050, 100};
+    Order order5 = {5, false, 10150, 100};
+    Order order6 = {6, false, 10200, 200};
+    Order order7 = {7, true, 10150, 300};
+    Order order8 = {8, false, 10050, 275};
 
     OrderBook book;
 
@@ -57,6 +95,10 @@ int main() {
     book.addOrder(order2);
     book.addOrder(order3);
     book.addOrder(order4);
+    book.addOrder(order5);
+    book.addOrder(order6);
+    book.addOrder(order7);
+    book.addOrder(order8);
 
     std::cout << "Best bid: " << book.getBestBid() << "\n";
     std::cout << "Best ask: " << book.getBestAsk() << "\n";
