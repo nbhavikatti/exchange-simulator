@@ -1,11 +1,11 @@
-#pragma once
+#pragma once // only include this file once per translation unit (cpp file)
 
-#include <map>
-#include <list>
-#include <unordered_map>
-#include <optional>
-#include <vector>
-#include <utility>
+#include <map> // Sorted bids and asks
+#include <list> // FIFO orders at each price level
+#include <unordered_map> // Order ID lookup
+#include <optional> // Values that may not exist
+#include <vector> // Trade history and snapshots
+#include <utility> // std::pair
 
 struct Order {
     int id;

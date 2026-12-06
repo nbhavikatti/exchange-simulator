@@ -1,7 +1,7 @@
 #include "OrderBook.hpp"
-#include <algorithm>
-#include <iterator>
-#include <ranges>
+#include <algorithm> // comparing, searching, sorting, and manipulating data
+#include <iterator> // Provides utilities for working with iterators
+#include <ranges> // working with collections and creating views of them (allows reverse traversal for bids)
 
 std::optional<int> OrderBook::addOrder(bool isBuy, int price, int quantity) {
     if (price <= 0 || quantity <= 0) {
