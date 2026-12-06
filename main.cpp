@@ -34,18 +34,23 @@ class OrderBook {
 
     public:
         void addOrder(Order order) {
+            // incoming buy order, check to see if it matches with resting sell order(s)
             if (order.isBuy) {
                 while (order.quantity > 0 && !asks.empty() && asks.begin()->first <= order.price) {
-                    Order& bestAsk = asks.begin()->second.orders.front();
+                    PriceLevel& level = asks.begin()->second;
+                    Order &bestAsk = level.orders.front();
                     int tradeQ = std::min(order.quantity, bestAsk.quantity);
-                    asks.begin()->second.totalQuantity -= tradeQ;
+                    level.totalQuantity -= tradeQ;
+
                     std::cout << "Trade: " << tradeQ << " shares at " << bestAsk.price << "\n";
+
                     bestAsk.quantity -= tradeQ;
                     order.quantity -= tradeQ;
+
                     if (bestAsk.quantity == 0) {
                         orderIndex.erase(bestAsk.id);
-                        asks.begin()->second.orders.pop_front();
-                        if (asks.begin()->second.orders.empty()) {
+                        level.orders.pop_front();
+                        if (level.orders.empty()) {
                             asks.erase(asks.begin());
                         }
                     }
@@ -65,19 +70,23 @@ class OrderBook {
                     orderIndex[order.id] = oL;
                 }
             } 
-            
+            // incoming sell order, check to see if it matches with incoming buy order(s)
             else {
                 while (order.quantity > 0 && !bids.empty() && bids.rbegin()->first >= order.price) {
-                    Order& bestBid = bids.rbegin()->second.orders.front();
+                    PriceLevel& level = bids.rbegin()->second;
+                    Order& bestBid = level.orders.front();
                     int tradeQ = std::min(order.quantity, bestBid.quantity);
-                    bids.rbegin()->second.totalQuantity -= tradeQ;
+                    level.totalQuantity -= tradeQ;
+
                     std::cout << "Trade: " << tradeQ << " shares at " << bestBid.price << "\n";
+
                     bestBid.quantity -= tradeQ;
                     order.quantity -= tradeQ;
+
                     if (bestBid.quantity == 0) {
                         orderIndex.erase(bestBid.id);
-                        bids.rbegin()->second.orders.pop_front();
-                        if (bids.rbegin()->second.orders.empty()) {
+                        level.orders.pop_front();
+                        if (level.orders.empty()) {
                             bids.erase(std::prev(bids.end()));
                         }
                     }
@@ -133,12 +142,15 @@ class OrderBook {
                 return false;
             }
             OrderLocation oL = it->second;
-            oL.priceIterator->second.totalQuantity -= oL.orderIterator->quantity;
+            PriceLevel& level = oL.priceIterator->second;
+            const Order& order = *oL.orderIterator;
+
+            level.totalQuantity -= order.quantity;
     
-            bool isBuy = oL.orderIterator->isBuy;
+            bool isBuy = order.isBuy;
             orderIndex.erase(it);
-            oL.priceIterator->second.orders.erase(oL.orderIterator);
-            if (oL.priceIterator->second.orders.empty()) {
+            level.orders.erase(oL.orderIterator);
+            if (level.orders.empty()) {
                 if (isBuy) {
                     bids.erase(oL.priceIterator);
                 }
