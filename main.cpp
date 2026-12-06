@@ -7,10 +7,19 @@
 #include <optional>
 #include <list>
 #include <algorithm>
+#include <ranges>
 
 struct Order {
     int id;
     bool isBuy;
+    int price;
+    int quantity;
+};
+
+struct Trade {
+    int id;
+    int buyOrderId;
+    int sellOrderId;
     int price;
     int quantity;
 };
@@ -31,12 +40,17 @@ class OrderBook {
         std::map<int, PriceLevel> asks;
         // maps id to (price level iterator, individual order iterator)
         std::unordered_map<int, OrderLocation> orderIndex; // MUST keep in sync with bids and asks 
+        std::vector<Trade> trades;
+        int nextOrderId = 1;
+        int nextTradeId = 1;
 
     public:
-        bool addOrder(Order order) {
-            if (order.price <= 0 || order.quantity <= 0 || orderIndex.contains(order.id)) {
-                return false;
+        std::optional<int> addOrder(bool isBuy, int price, int quantity) {
+            if (price <= 0 || quantity <= 0) {
+                return std::nullopt;
             }
+            Order order = {nextOrderId, isBuy, price, quantity};
+            nextOrderId++;
             // incoming buy order, check to see if it matches with resting sell order(s)
             if (order.isBuy) {
                 while (order.quantity > 0 && !asks.empty() && asks.begin()->first <= order.price) {
@@ -45,7 +59,9 @@ class OrderBook {
                     int tradeQ = std::min(order.quantity, bestAsk.quantity);
                     level.totalQuantity -= tradeQ;
 
-                    std::cout << "Trade: " << tradeQ << " shares at " << bestAsk.price << "\n";
+                    Trade trade = {nextTradeId, order.id, bestAsk.id, bestAsk.price, tradeQ};
+                    trades.push_back(trade);
+                    nextTradeId++;
 
                     bestAsk.quantity -= tradeQ;
                     order.quantity -= tradeQ;
@@ -81,7 +97,9 @@ class OrderBook {
                     int tradeQ = std::min(order.quantity, bestBid.quantity);
                     level.totalQuantity -= tradeQ;
 
-                    std::cout << "Trade: " << tradeQ << " shares at " << bestBid.price << "\n";
+                    Trade trade = {nextTradeId, bestBid.id, order.id, bestBid.price, tradeQ};
+                    trades.push_back(trade);
+                    nextTradeId++;
 
                     bestBid.quantity -= tradeQ;
                     order.quantity -= tradeQ;
@@ -109,7 +127,41 @@ class OrderBook {
                     orderIndex[order.id] = oL;
                 }
             }
-            return true;
+            return order.id;
+        }
+
+        std::vector<std::pair<int, int>> getBids() const {
+            std::vector<std::pair<int, int>> result;
+            result.reserve(bids.size());
+
+            // Traverse bids in descending order (reverse range-based for loop)
+            for (const auto& entry : bids | std::views::reverse) {
+                int price = entry.first;
+                int quantity = entry.second.totalQuantity;
+                result.push_back({price, quantity});
+            }
+
+            return result;
+        }
+
+        std::vector<std::pair<int, int>> getAsks() const {
+            std::vector<std::pair<int, int>> result;
+            result.reserve(asks.size());
+
+            // Traverse asks in ascending order
+            for (const auto& entry : asks) {
+                int price = entry.first;
+                int quantity = entry.second.totalQuantity;
+                result.push_back({price, quantity});
+            }
+
+            return result;
+        }
+
+        // first const: caller cannot modify the vector through the returned reference
+        // second const: method cannot modify the OrderBook object's ordinary member variables
+        const std::vector<Trade>& getTrades() const {
+            return trades;
         }
 
         std::optional<int> getBestBid() const {
@@ -169,14 +221,23 @@ class OrderBook {
 
 int main() {
     OrderBook book;
-    std::cout << std::boolalpha;
 
-    std::cout << book.addOrder({1, true, 10050, 200}) << "\n";
-    std::cout << book.addOrder({2, true, -100, 200}) << "\n";
-    std::cout << book.addOrder({3, true, 10050, -50}) << "\n";
-    std::cout << book.addOrder({1, true, 10100, 300}) << "\n";
-    std::cout << book.addOrder({4, true, 0, 100}) << "\n";
-    std::cout << book.addOrder({5, true, 10050, 0}) << "\n";
+    book.addOrder(true, 10000, 200);
+    book.addOrder(true, 10050, 100);
+    book.addOrder(true, 10000, 150);
+    book.addOrder(true, 9950, 300);
 
-    std::cout << book.getQuantityAtBestBid().value() << "\n";
+    book.addOrder(false, 10200, 400);
+    book.addOrder(false, 10100, 200);
+    book.addOrder(false, 10100, 50);
+
+    std::cout << "BIDS:\n";
+    for (const auto& entry : book.getBids()) {
+        std::cout << entry.first << " | " << entry.second << "\n";
+    }
+
+    std::cout << "ASKS:\n";
+    for (const auto& entry : book.getAsks()) {
+        std::cout << entry.first << " | " << entry.second << "\n";
+    }
 }
