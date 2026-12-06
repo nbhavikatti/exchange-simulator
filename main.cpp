@@ -33,12 +33,15 @@ class OrderBook {
         std::unordered_map<int, OrderLocation> orderIndex; // MUST keep in sync with bids and asks 
 
     public:
-        void addOrder(Order order) {
+        bool addOrder(Order order) {
+            if (order.price <= 0 || order.quantity <= 0 || orderIndex.contains(order.id)) {
+                return false;
+            }
             // incoming buy order, check to see if it matches with resting sell order(s)
             if (order.isBuy) {
                 while (order.quantity > 0 && !asks.empty() && asks.begin()->first <= order.price) {
                     PriceLevel& level = asks.begin()->second;
-                    Order &bestAsk = level.orders.front();
+                    Order& bestAsk = level.orders.front();
                     int tradeQ = std::min(order.quantity, bestAsk.quantity);
                     level.totalQuantity -= tradeQ;
 
@@ -70,7 +73,7 @@ class OrderBook {
                     orderIndex[order.id] = oL;
                 }
             } 
-            // incoming sell order, check to see if it matches with incoming buy order(s)
+            // incoming sell order, check to see if it matches with resting buy order(s)
             else {
                 while (order.quantity > 0 && !bids.empty() && bids.rbegin()->first >= order.price) {
                     PriceLevel& level = bids.rbegin()->second;
@@ -94,7 +97,7 @@ class OrderBook {
                 if (order.quantity > 0) {
                     auto it = asks.try_emplace(order.price).first;
 
-                    PriceLevel& level = it -> second;
+                    PriceLevel& level = it->second;
 
                     level.orders.push_back(order);
                     level.totalQuantity += order.quantity;
@@ -106,6 +109,7 @@ class OrderBook {
                     orderIndex[order.id] = oL;
                 }
             }
+            return true;
         }
 
         std::optional<int> getBestBid() const {
@@ -165,23 +169,14 @@ class OrderBook {
 
 int main() {
     OrderBook book;
-
-    book.addOrder({1, true, 10050, 200});
-    book.addOrder({2, true, 10050, 100});
-    book.addOrder({3, true, 10050, 50});
-
-    std::cout << book.getQuantityAtBestBid().value() << "\n";
-
-    book.addOrder({4, false, 10050, 225});
-
-    std::cout << book.getQuantityAtBestBid().value() << "\n";
-
-    book.cancelOrder(2);
-
-    std::cout << book.getQuantityAtBestBid().value() << "\n";
-
-    book.cancelOrder(3);
-
     std::cout << std::boolalpha;
-    std::cout << book.getQuantityAtBestBid().has_value() << "\n";
+
+    std::cout << book.addOrder({1, true, 10050, 200}) << "\n";
+    std::cout << book.addOrder({2, true, -100, 200}) << "\n";
+    std::cout << book.addOrder({3, true, 10050, -50}) << "\n";
+    std::cout << book.addOrder({1, true, 10100, 300}) << "\n";
+    std::cout << book.addOrder({4, true, 0, 100}) << "\n";
+    std::cout << book.addOrder({5, true, 10050, 0}) << "\n";
+
+    std::cout << book.getQuantityAtBestBid().value() << "\n";
 }
