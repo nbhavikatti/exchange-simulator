@@ -2,3 +2,4 @@ exchange
 *.o
 .DS_Store
 .vscode/
+/server
