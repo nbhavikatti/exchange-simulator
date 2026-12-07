@@ -94,6 +94,19 @@ int main() {
         res.set_content(response.dump(), "application/json");
     });
 
+    server.Get("/orders", [&](const httplib::Request&, httplib::Response& res) {
+        std::lock_guard<std::mutex> lock(bookMutex);
+
+        nlohmann::json response = nlohmann::json::array();
+
+        for (const auto& order : book.getActiveOrders()) {
+            response.push_back(
+                {{"id", order.id}, {"isBuy", order.isBuy}, {"price", order.price}, {"quantity", order.quantity}});
+        }
+
+        res.set_content(response.dump(), "application/json");
+    });
+
     std::cout << "Server running on http://localhost:8080\n";
     server.listen("127.0.0.1", 8080);
 }

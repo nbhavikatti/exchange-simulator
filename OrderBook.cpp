@@ -93,7 +93,22 @@ std::optional<int> OrderBook::addOrder(bool isBuy, int price, int quantity) {
     return order.id;
 }
 
-std::vector<std::pair<int, int>> OrderBook::getBids() const {
+    std::vector<Order> OrderBook::getActiveOrders() const {
+        std::vector<Order> active_orders;
+        active_orders.reserve(orderIndex.size());
+
+        for (const auto& entry : orderIndex) {
+            active_orders.push_back(*entry.second.orderIterator);
+        }
+
+        std::sort(active_orders.begin(), active_orders.end(), [](const Order& a, const Order& b) {
+            return a.id < b.id;
+        });
+
+        return active_orders;
+    }
+
+    std::vector<std::pair<int, int>> OrderBook::getBids() const {
     std::vector<std::pair<int, int>> result;
     result.reserve(bids.size());
 

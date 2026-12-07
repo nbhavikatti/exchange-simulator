@@ -28,3 +28,10 @@ export interface CancelResponse {
     cancelled: boolean;
     orderId: number;
 }
+
+export interface Order {
+    id: number;
+    isBuy: boolean;
+    price: number;
+    quantity: number;
+}

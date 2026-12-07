@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import type { FormEvent } from 'react';
-import type { OrderBook, Trade } from './types';
+import type { OrderBook, Trade, Order } from './types';
 import {
   getOrderBook,
   getTrades,
+  getActiveOrders,
   placeOrder,
   cancelOrder
 } from './api';
@@ -14,24 +15,26 @@ function App() {
     bids: [],
     asks: []
   });
+  const [activeOrders, setActiveOrders] = useState<Order[]>([]);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [isBuy, setIsBuy] = useState(true);
   const [price, setPrice] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [cancelId, setCancelId] = useState('');
   const [message, setMessage] = useState('');
   const [connected, setConnected] = useState(false);
 
   // retrieve the latest market data
   async function refreshMarket() {
     try {
-      const [newBook, newTrades] = await Promise.all([
+      const [newBook, newTrades, newOrders] = await Promise.all([
         getOrderBook(),
-        getTrades()
+        getTrades(),
+        getActiveOrders()
       ]);
 
       setBook(newBook);
       setTrades(newTrades);
+      setActiveOrders(newOrders);
       setConnected(true);
     } catch {
       setConnected(false);
@@ -78,12 +81,10 @@ function App() {
     }
   }
 
-  // cancel an existing order
-  async function handleCancel(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
+  // cancel an order directly from the active orders table
+  async function handleCancelById(orderId: number) {
     try {
-      const response = await cancelOrder(Number(cancelId));
+      const response = await cancelOrder(orderId);
 
       setMessage(`Order #${response.orderId} cancelled.`);
       await refreshMarket();
@@ -104,6 +105,13 @@ function App() {
     bestBid !== undefined && bestAsk !== undefined
       ? bestAsk - bestBid
       : undefined;
+
+  // maximum quantity across all bid and ask price levels
+  const maxQuantity = Math.max(
+    1,
+    ...book.bids.map(([, q]) => q),
+    ...book.asks.map(([, q]) => q)
+  );
 
   return (
     <main className="dashboard">
@@ -150,24 +158,45 @@ function App() {
           <table>
             <thead>
               <tr>
+                <th>Side</th>
                 <th>Price</th>
                 <th>Quantity</th>
               </tr>
             </thead>
             <tbody>
               {[...book.asks].reverse().map(([p, q]) => (
-                <tr key={p} className="sell">
+                <tr
+                  key={`ask-${p}`}
+                  className="sell depth-row"
+                  style={{
+                    background: `linear-gradient(to left,
+                    #f8717120 ${(q / maxQuantity) * 100}%,
+                    transparent ${(q / maxQuantity) * 100}%)`
+                  }}
+                >
+                  <td>ASK</td>
                   <td>{formatPrice(p)}</td>
                   <td>{q}</td>
                 </tr>
               ))}
 
               <tr className="book-divider">
-                <td colSpan={2}>Spread</td>
+                <td colSpan={3}>
+                  Spread: {spread !== undefined ? formatPrice(spread) : '—'}
+                </td>
               </tr>
 
               {book.bids.map(([p, q]) => (
-                <tr key={p} className="buy">
+                <tr
+                  key={`bid-${p}`}
+                  className="buy depth-row"
+                  style={{
+                    background: `linear-gradient(to left,
+                    #2dd4a020 ${(q / maxQuantity) * 100}%,
+                    transparent ${(q / maxQuantity) * 100}%)`
+                  }}
+                >
+                  <td>BID</td>
                   <td>{formatPrice(p)}</td>
                   <td>{q}</td>
                 </tr>
@@ -224,25 +253,48 @@ function App() {
             </button>
           </form>
 
-          <h2>Cancel Order</h2>
-
-          <form onSubmit={handleCancel}>
-            <input
-              type="number"
-              min="1"
-              step="1"
-              placeholder="Order ID"
-              value={cancelId}
-              onChange={e => setCancelId(e.target.value)}
-              required
-            />
-
-            <button type="submit">Cancel Order</button>
-          </form>
-
           <p className="message">{message}</p>
         </section>
       </div>
+
+      <section className="panel active-orders">
+        <h2>Active Orders ({activeOrders.length})</h2>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Side</th>
+              <th>Price</th>
+              <th>Remaining Quantity</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {activeOrders.map(order => (
+              <tr key={order.id}>
+                <td>#{order.id}</td>
+                <td className={order.isBuy ? 'buy' : 'sell'}>
+                  {order.isBuy ? 'BUY' : 'SELL'}
+                </td>
+                <td>{formatPrice(order.price)}</td>
+                <td>{order.quantity}</td>
+                <td>
+                  <button
+                    className="cancel-button"
+                    onClick={() => handleCancelById(order.id)}
+                  >
+                    Cancel
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {activeOrders.length === 0 && <p>No active orders.</p>}
+      </section>
 
       <section className="panel">
         <h2>Trade History</h2>

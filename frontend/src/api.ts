@@ -3,7 +3,8 @@ import type {
     Trade,
     OrderRequest,
     OrderResponse,
-    CancelResponse
+    CancelResponse,
+    Order
 } from './types';
 
 const BASE_URL = '/api';
@@ -53,4 +54,9 @@ export async function cancelOrder(
     return request<CancelResponse>(`/orders/${orderId}`, {
         method: 'DELETE'
     });
+}
+
+// retrieve all currently resting orders
+export async function getActiveOrders(): Promise<Order[]> {
+    return request<Order[]>('/orders');
 }

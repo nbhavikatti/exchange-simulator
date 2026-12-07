@@ -237,3 +237,42 @@ button.active-sell {
     font-size: 20px;
   }
 }
+
+/* Active orders */
+
+.active-orders {
+  margin-bottom: 20px;
+}
+
+.cancel-button {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #f87171;
+  background: #f8717110;
+  border: 1px solid #f8717130;
+}
+
+.cancel-button:hover {
+  background: #f8717125;
+}
+
+/* Order book depth */
+
+.depth-row td {
+  padding: 10px 12px;
+}
+
+.depth-row td:first-child {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.depth-row:hover {
+  filter: brightness(1.2);
+}
+
+.book-divider td {
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}

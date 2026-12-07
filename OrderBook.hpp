@@ -56,4 +56,5 @@ public:
 
     std::vector<std::pair<int, int>> getBids() const;
     std::vector<std::pair<int, int>> getAsks() const;
+    std::vector<Order> getActiveOrders() const;
 };
