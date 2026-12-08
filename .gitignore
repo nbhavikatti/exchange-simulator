@@ -2,4 +2,6 @@ exchange
 *.o
 .DS_Store
 .vscode/
+/exchange
 /server
+/simulation_test

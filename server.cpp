@@ -1,3 +1,7 @@
+#include "MarketSimulator.hpp"
+#include <thread>
+#include <chrono>
+#include <atomic>
 #include "OrderBook.hpp"
 #include <mutex>
 #include <iostream>
@@ -8,9 +12,9 @@
 
 int main() {
     httplib::Server server;
-
     OrderBook book;
     std::mutex bookMutex;
+    MarketSimulator simulator(book);
 
     server.Get("/health", [](const httplib::Request&, httplib::Response& res) {
         nlohmann::json response = {{"status", "ok"}};
@@ -108,5 +112,24 @@ int main() {
     });
 
     std::cout << "Server running on http://localhost:8080\n";
+
+    std::atomic<bool> running(true);
+
+    std::thread simulationThread([&]() {
+        while (running.load()) {
+            {
+                std::lock_guard<std::mutex> lock(bookMutex);
+                simulator.tick();
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+        }
+    });
+
+    server.listen("127.0.0.1", 8080);
+
+    running.store(false);
+    simulationThread.join();
+
     server.listen("127.0.0.1", 8080);
 }
